@@ -46,6 +46,7 @@ TARGET_IDS = {
     "semsemtv.sa@sd",
 }
 
+
 def fetch_lines_url(url):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -53,6 +54,7 @@ def fetch_lines_url(url):
             return resp.read().decode("utf-8", errors="ignore").splitlines()
     except Exception:
         return []
+
 
 def fetch_lines_file(path):
     if not os.path.exists(path):
@@ -62,6 +64,7 @@ def fetch_lines_file(path):
             return f.read().splitlines()
     except Exception:
         return []
+
 
 def parse_entries(lines):
     entries = []
@@ -85,6 +88,7 @@ def parse_entries(lines):
         else:
             i += 1
     return entries
+
 
 all_entries = []
 for src in SOURCE_URLS:
