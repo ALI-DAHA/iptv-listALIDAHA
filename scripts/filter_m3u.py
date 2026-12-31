@@ -1,3 +1,4 @@
+import os
 import urllib.request
 
 SOURCE_URLS = [
@@ -45,14 +46,17 @@ TARGET_IDS = {
     "semsemtv.sa@sd",
 }
 
-def fetch_lines_from_url(url):
+def fetch_lines_url(url):
     try:
-        with urllib.request.urlopen(url, timeout=30) as resp:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
             return resp.read().decode("utf-8", errors="ignore").splitlines()
     except Exception:
         return []
 
-def fetch_lines_from_file(path):
+def fetch_lines_file(path):
+    if not os.path.exists(path):
+        return []
     try:
         with open(path, "r", encoding="utf-8", errors="ignore") as f:
             return f.read().splitlines()
@@ -60,7 +64,7 @@ def fetch_lines_from_file(path):
         return []
 
 def parse_entries(lines):
-    items = []
+    entries = []
     i = 0
     n = len(lines)
     while i < n:
@@ -74,27 +78,27 @@ def parse_entries(lines):
                 j += 1
             if j < n:
                 url = lines[j].strip()
-                items.append((extinf, opts, url))
+                entries.append((extinf, opts, url))
                 i = j + 1
             else:
                 i += 1
         else:
             i += 1
-    return items
+    return entries
 
-all_items = []
+all_entries = []
 for src in SOURCE_URLS:
-    all_items.extend(parse_entries(fetch_lines_from_url(src)))
+    all_entries.extend(parse_entries(fetch_lines_url(src)))
 
 out = ["#EXTM3U"]
 seen_urls = set()
 matched_ids = set()
 
-# 1) مطابقة دقيقة عبر tvg-id
-for extinf, opts, url in all_items:
+for extinf, opts, url in all_entries:
     low = extinf.lower()
     for tid in TARGET_IDS:
-        if f'tvg-id="{tid}"' in low and url not in seen_urls:
+        needle = 'tvg-id="' + tid + '"'
+        if needle in low and url not in seen_urls:
             seen_urls.add(url)
             matched_ids.add(tid)
             out.append(extinf)
@@ -102,7 +106,24 @@ for extinf, opts, url in all_items:
             out.append(url)
             break
 
-# 2) احتياط بالاسم لـ MBC Max إذا لم يظهر بالـ tvg-id
 if "mbcmax.sa@sd" not in matched_ids:
-    for extinf, opts, url in all_items:
-        if "mbc max" in extinf
+    for extinf, opts, url in all_entries:
+        if "mbc max" in extinf.lower() and url not in seen_urls:
+            seen_urls.add(url)
+            matched_ids.add("mbcmax.sa@sd")
+            out.append(extinf)
+            out.extend(opts)
+            out.append(url)
+            break
+
+for extinf, opts, url in parse_entries(fetch_lines_file("fallback.m3u")):
+    if url and url not in seen_urls:
+        seen_urls.add(url)
+        out.append(extinf)
+        out.extend(opts)
+        out.append(url)
+
+with open("channelsDAHA.m3u", "w", encoding="utf-8") as f:
+    f.write("\n".join(out) + "\n")
+
+print("fallback exists:", os.path.exists("fallback.m3u"), "entries:", len(seen_urls))
