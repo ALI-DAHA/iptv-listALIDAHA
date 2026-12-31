@@ -40,7 +40,7 @@ TARGET_IDS = {
     "toyoraljanah.jo@sd",
     "toyoraljanah.jo@hd",
     "karameesh.jo@sd",
-    "ajyaltv.sa@sd",
+    "ajyaltv.qa@sd",
     "noonkids.jo@sd",
     "semsemtv.sa@sd",
 }
