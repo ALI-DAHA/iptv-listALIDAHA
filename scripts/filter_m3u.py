@@ -31,6 +31,7 @@ TARGET_IDS = {
     "nessmaeljadida.tn@sd",
     "nationalgeographicmiddleeast.uk@sd",
     "aljazeera.qa@arabic",
+    "ajyaltv.ps@sd",
     "majidkidstv.ae@sd",
     "majidkidstv.ae@hd",
     "jeemtv.qa@sd",
@@ -40,61 +41,68 @@ TARGET_IDS = {
     "toyoraljanah.jo@sd",
     "toyoraljanah.jo@hd",
     "karameesh.jo@sd",
-    "ajyaltv.qa@sd",
     "noonkids.jo@sd",
     "semsemtv.sa@sd",
 }
 
-def fetch_lines(url):
+def fetch_lines_from_url(url):
     try:
-        req = urllib.request.urlopen(url, timeout=30)
-        return req.read().decode("utf-8", errors="ignore").splitlines()
+        with urllib.request.urlopen(url, timeout=30) as resp:
+            return resp.read().decode("utf-8", errors="ignore").splitlines()
     except Exception:
         return []
 
-out = ["#EXTM3U"]
-seen_urls = set()
-found_ids = set()
+def fetch_lines_from_file(path):
+    try:
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            return f.read().splitlines()
+    except Exception:
+        return []
 
-for src in SOURCE_URLS:
-    lines = fetch_lines(src)
+def parse_entries(lines):
+    items = []
     i = 0
-    while i < len(lines):
+    n = len(lines)
+    while i < n:
         line = lines[i].strip()
-        if line.startswith("#EXTINF:") and i + 1 < len(lines):
-            low = line.lower()
-            j = i + 1
+        if line.startswith("#EXTINF:"):
+            extinf = line
             opts = []
-            while j < len(lines) and lines[j].strip().startswith("#"):
+            j = i + 1
+            while j < n and lines[j].strip().startswith("#"):
                 opts.append(lines[j].strip())
                 j += 1
-            if j < len(lines):
+            if j < n:
                 url = lines[j].strip()
-                for tid in TARGET_IDS:
-                    if f'tvg-id="{tid}"' in low and url not in seen_urls:
-                        seen_urls.add(url)
-                        found_ids.add(tid)
-                        out.append(line)
-                        out.extend(opts)
-                        out.append(url)
-                        break
+                items.append((extinf, opts, url))
                 i = j + 1
             else:
                 i += 1
         else:
             i += 1
+    return items
 
-if "mbcmax.sa@sd" not in found_ids:
-    for src in SOURCE_URLS:
-        lines = fetch_lines(src)
-        for idx, line in enumerate(lines):
-            if line.startswith("#EXTINF:") and "mbc max" in line.lower() and idx + 1 < len(lines):
-                url = lines[idx + 1].strip()
-                if url not in seen_urls:
-                    seen_urls.add(url)
-                    out.append(line)
-                    out.append(url)
-                    break
+all_items = []
+for src in SOURCE_URLS:
+    all_items.extend(parse_entries(fetch_lines_from_url(src)))
 
-with open("channelsDAHA.m3u", "w", encoding="utf-8") as f:
-    f.write("\n".join(out) + "\n")
+out = ["#EXTM3U"]
+seen_urls = set()
+matched_ids = set()
+
+# 1) مطابقة دقيقة عبر tvg-id
+for extinf, opts, url in all_items:
+    low = extinf.lower()
+    for tid in TARGET_IDS:
+        if f'tvg-id="{tid}"' in low and url not in seen_urls:
+            seen_urls.add(url)
+            matched_ids.add(tid)
+            out.append(extinf)
+            out.extend(opts)
+            out.append(url)
+            break
+
+# 2) احتياط بالاسم لـ MBC Max إذا لم يظهر بالـ tvg-id
+if "mbcmax.sa@sd" not in matched_ids:
+    for extinf, opts, url in all_items:
+        if "mbc max" in extinf
